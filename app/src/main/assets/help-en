@@ -58,6 +58,11 @@ TMUX
   tmux-shell.sock, tmux-user.sock) and etc/tmux.conf. Roles do not share
   sessions: a session started as root is not visible to shell.
 
+MC (Midnight Commander)
+  `mc` is a shell function: it uses Sshd4a's own xterm terminfo (mouse works in PuTTY,
+  KiTTY and similar) and the --stickchars option. Change the options with
+  SSHD4A_MC_OPTS (set it empty for none). `command mc` runs the plain binary.
+
 AUTOSTART
   Every role has a folder  ~/autostart.d  (root/home, shell/home, and the
   app's own home for the user role). Each time the service starts, the files

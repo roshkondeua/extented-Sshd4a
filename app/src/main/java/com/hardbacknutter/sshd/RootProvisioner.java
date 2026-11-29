@@ -155,6 +155,14 @@ public final class RootProvisioner {
         script.append("fi\n");
     }
 
+    @NonNull
+    private static byte[] readAssetBytes(@NonNull final Context context,
+                                         @NonNull final String name) throws IOException {
+        try (InputStream is = context.getAssets().open(name)) {
+            return is.readAllBytes();
+        }
+    }
+
     /** Snapshot of the Termux installation, as shell variable assignments. */
     @NonNull
     private static String termuxInfo(@NonNull final Context context) {
@@ -527,6 +535,18 @@ public final class RootProvisioner {
         script.append("  esac\n");
         script.append("}\n");
         script.append("help() { '").append(SSHD4A_CLI_SCRIPT).append("' help \"$@\"; }\n");
+        // mc: fixed launch. Our own xterm terminfo (mouse prefix ESC[M) if we have one for $TERM,
+        // plus --stickchars (frames stay readable in PuTTY/KiTTY). Override the options with
+        // SSHD4A_MC_OPTS (set it empty for none).
+        script.append("mc() {\n");
+        script.append("  _sti='").append(BASE_DIR).append("/share/terminfo'\n");
+        script.append("  _tc=${TERM%\"${TERM#?}\"}\n");
+        script.append("  if [ -r \"$_sti/$_tc/$TERM\" ]; then\n");
+        script.append("    TERMINFO=\"$_sti\" command mc ${SSHD4A_MC_OPTS---stickchars} \"$@\"\n");
+        script.append("  else\n");
+        script.append("    command mc ${SSHD4A_MC_OPTS---stickchars} \"$@\"\n");
+        script.append("  fi\n");
+        script.append("}\n");
         script.append("SSHD4A_LIB_EOF\n");
         script.append("chmod 644 '").append(RC_LIB).append("'\n");
 
@@ -588,6 +608,27 @@ public final class RootProvisioner {
         script.append("echo '").append(Prefs.getPort(Prefs.getSharedPreferences(context)))
               .append("' > '").append(ETC_DIR).append("/sshd-port'\n");
         script.append("chmod 644 '").append(ETC_DIR).append("/sshd-port'\n");
+
+        // Own terminfo entries for mc. The static mc only finds terminfo via $TERMINFO, and the
+        // system's xterm entries declare the mouse prefix as ESC[< (SGR), which makes mc 4.8.33
+        // treat SGR clicks as X10 ones and type the rest into the command line. These entries are
+        // the same xterm descriptions with kmous=ESC[M (and no XM), which works with both
+        // X10 and SGR terminals. Used only by the `mc` function in rc-lib; $TERMINFO is untouched.
+        final String tiDir = BASE_DIR + "/share/terminfo/x";
+        script.append("mkdir -p '").append(tiDir).append("'\n");
+        for (final String ti : new String[]{"xterm", "xterm-256color"}) {
+            try {
+                final String b64 = android.util.Base64.encodeToString(
+                        readAssetBytes(context, "ti-" + ti), android.util.Base64.NO_WRAP);
+                script.append("base64 -d > '").append(tiDir).append('/').append(ti)
+                      .append("' <<'SSHD4A_TI_EOF'\n").append(b64).append("\nSSHD4A_TI_EOF\n");
+            } catch (@NonNull final IOException e) {
+                Log.w(TAG, "terminfo asset " + ti + " missing", e);
+            }
+        }
+        script.append("chmod 755 '").append(BASE_DIR).append("/share' '").append(BASE_DIR)
+              .append("/share/terminfo' '").append(tiDir).append("'\n");
+        script.append("chmod 644 '").append(tiDir).append("'/*\n");
 
         // help text, in the app's UI language (Russian when the app locale is ru, else English)
         final String lang = context.getResources().getConfiguration().getLocales().get(0).getLanguage();

@@ -7,3 +7,5 @@ docs/pkg-index/binaries/* binary
 
 # Windows helper scripts must keep CRLF line endings
 tools/windows/* text eol=crlf
+
+app/src/main/assets/ti-* binary
