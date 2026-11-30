@@ -544,10 +544,16 @@ public final class RootProvisioner {
         script.append("  [ -n \"${SSHD4A_MC_TI:-}\" ] && [ \"$SSHD4A_MC_TI\" != sys ] && _sti=$SSHD4A_MC_TI\n");
         script.append("  _tc=${TERM%\"${TERM#?}\"}\n");
         script.append("  if [ \"${SSHD4A_MC_TI:-}\" != sys ] && [ -r \"$_sti/$_tc/$TERM\" ]; then\n");
+        script.append("    _how=\"terminfo $_sti\"\n");
         script.append("    TERMINFO=\"$_sti\" command mc ${SSHD4A_MC_OPTS---stickchars} \"$@\"\n");
         script.append("  else\n");
+        script.append("    _how=\"system terminfo (no entry for TERM=$TERM in $_sti)\"\n");
         script.append("    command mc ${SSHD4A_MC_OPTS---stickchars} \"$@\"\n");
         script.append("  fi\n");
+        script.append("  _rc=$?\n");
+        script.append("  # a silent failure used to look like \"mc returns to the prompt\": always say why\n");
+        script.append("  [ \"$_rc\" -ne 0 ] && echo \"mc: exited with status $_rc (TERM=$TERM, $_how)\" >&2\n");
+        script.append("  return \"$_rc\"\n");
         script.append("}\n");
         script.append("SSHD4A_LIB_EOF\n");
         script.append("chmod 644 '").append(RC_LIB).append("'\n");

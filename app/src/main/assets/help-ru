@@ -64,6 +64,9 @@ MC (Midnight Commander)
   (мышь работает в PuTTY, KiTTY и подобных) и параметр --stickchars. Параметры меняются
   переменной SSHD4A_MC_OPTS (пустое значение — без параметров). SSHD4A_MC_TI=sys включает
   системное описание терминала вместо нашего. `command mc` запускает обычный бинарник.
+  Проверенный ручной запуск:
+  TERMINFO=/data/local/tmp/Sshd4a/share/terminfo command mc --stickchars
+  Если mc завершился с ошибкой, функция напишет код выхода и какое описание терминала использовано.
 
 АВТОЗАПУСК
   У каждой роли есть папка  ~/autostart.d  (root/home, shell/home и домашняя папка

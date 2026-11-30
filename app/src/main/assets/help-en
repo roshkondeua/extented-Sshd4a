@@ -62,7 +62,9 @@ MC (Midnight Commander)
   `mc` is a shell function: it uses Sshd4a's own xterm terminfo (mouse works in PuTTY,
   KiTTY and similar) and the --stickchars option. Change the options with
   SSHD4A_MC_OPTS (set it empty for none). SSHD4A_MC_TI=sys uses the system terminfo
-  instead of ours. `command mc` runs the plain binary.
+  instead of ours. `command mc` runs the plain binary. Manual fallback that is known to work:
+  TERMINFO=/data/local/tmp/Sshd4a/share/terminfo command mc --stickchars
+  If mc exits with an error, the function prints the exit status and which terminfo it used.
 
 AUTOSTART
   Every role has a folder  ~/autostart.d  (root/home, shell/home, and the
