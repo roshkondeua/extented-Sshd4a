@@ -61,7 +61,8 @@ TMUX
 MC (Midnight Commander)
   `mc` is a shell function: it uses Sshd4a's own xterm terminfo (mouse works in PuTTY,
   KiTTY and similar) and the --stickchars option. Change the options with
-  SSHD4A_MC_OPTS (set it empty for none). `command mc` runs the plain binary.
+  SSHD4A_MC_OPTS (set it empty for none). SSHD4A_MC_TI=sys uses the system terminfo
+  instead of ours. `command mc` runs the plain binary.
 
 AUTOSTART
   Every role has a folder  ~/autostart.d  (root/home, shell/home, and the
