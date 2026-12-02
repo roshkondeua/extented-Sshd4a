@@ -24,3 +24,6 @@
 /captures
 /local.properties
 local.properties
+
+__pycache__/
+*.pyc
