@@ -70,6 +70,9 @@ public final class RootProvisioner {
     static final String TMX_SCRIPT = BIN_DIR + "/tmx";
     static final String VER_SCRIPT = BIN_DIR + "/ver";
     static final String HELP_SCRIPT = BIN_DIR + "/help";
+    /** Launcher wrappers (assets/launchers.conf); first in PATH. */
+    static final String WRAP_DIR = BASE_DIR + "/wrap";
+    static final String SUDO_SCRIPT = BIN_DIR + "/sudo";
     static final String TMUX_SOCK_USER = TMP_DIR + "/tmux-user.sock";
     static final String AUTOSTART_DIR_NAME = "autostart.d";
     static final String PKG_REPOS_FILE = ETC_DIR + "/pkg-repos.list";
@@ -161,6 +164,53 @@ public final class RootProvisioner {
         try (InputStream is = context.getAssets().open(name)) {
             return is.readAllBytes();
         }
+    }
+
+    /** One launcher wrapper (see assets/launchers.conf and docs/TOOL-LAUNCHERS.md). */
+    @NonNull
+    private static String launcherScript(@NonNull final String name,
+                                         @NonNull final String flags,
+                                         @NonNull final String defaultOpts,
+                                         @NonNull final String env) {
+        final String up = name.toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "_");
+        final StringBuilder w = new StringBuilder();
+        w.append("#!/system/bin/sh\n");
+        w.append("# Sshd4a launcher for ").append(name)
+         .append(" - generated from assets/launchers.conf, do not edit (see docs/TOOL-LAUNCHERS.md).\n");
+        w.append("# SSHD4A_").append(up).append("_OPTS replaces the default options; SSHD4A_DEBUG=1 logs to tmp/launcher.log\n");
+        w.append("BASE=").append(BASE_DIR).append('\n');
+        w.append("REAL=\"$BASE/bin/").append(name).append("\"\n");
+        w.append("if [ ! -x \"$REAL\" ]; then\n");
+        w.append("    echo \"").append(name).append(": $REAL not found (try: pkg install ")
+         .append(name).append(")\" >&2\n");
+        w.append("    exit 127\n");
+        w.append("fi\n");
+        if (flags.contains("private-terminfo")) {
+            w.append("# Sshd4a's own terminfo (share/terminfo) when it has an entry for $TERM\n");
+            w.append("_ti=\"$BASE/share/terminfo\"\n");
+            w.append("if [ -n \"${SSHD4A_TI:-}\" ] && [ \"$SSHD4A_TI\" != sys ]; then _ti=$SSHD4A_TI; fi\n");
+            w.append("_c=$(printf %.1s \"$TERM\")\n");
+            w.append("if [ \"${SSHD4A_TI:-}\" != sys ] && [ -r \"$_ti/$_c/$TERM\" ]; then\n");
+            w.append("    export TERMINFO=\"$_ti\"\n");
+            w.append("fi\n");
+        }
+        for (final String e : env.split("\\s+")) {
+            if (!e.isEmpty()) {
+                w.append("export ").append(e).append('\n');
+            }
+        }
+        w.append("OPTS=${SSHD4A_").append(up).append("_OPTS-").append(defaultOpts).append("}\n");
+        w.append("if [ -n \"${SSHD4A_DEBUG:-}\" ]; then\n");
+        w.append("    LOG=\"$BASE/tmp/launcher.log\"\n");
+        w.append("    echo \"== $(date) ").append(name)
+         .append(" uid=$(id -u) TERM=$TERM TERMINFO=${TERMINFO:-unset} opts=[$OPTS] args=[$*] sh=$0\" >> \"$LOG\" 2>/dev/null\n");
+        w.append("    \"$REAL\" $OPTS \"$@\"\n");
+        w.append("    rc=$?\n");
+        w.append("    echo \"   ").append(name).append(" exit=$rc\" >> \"$LOG\" 2>/dev/null\n");
+        w.append("    exit $rc\n");
+        w.append("fi\n");
+        w.append("exec \"$REAL\" $OPTS \"$@\"\n");
+        return w.toString();
     }
 
     /** Snapshot of the Termux installation, as shell variable assignments. */
@@ -423,7 +473,8 @@ public final class RootProvisioner {
             script.append("export HISTFILE=\"$HOME/.bash_history\"\n");
             script.append("export HISTSIZE=1000\n");
             script.append("export HISTFILESIZE=2000\n");
-            script.append("export PATH=\"$PATH:").append(BIN_DIR).append("\"\n");
+            script.append("case \":$PATH:\" in *':").append(WRAP_DIR).append(":'*) ;; *) export PATH=\"")
+                  .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append("\" ;; esac\n");
             script.append("export PS1='$PWD # '\n");
             script.append(". '").append(CUSTOM_ROOT).append("' 2>/dev/null\n");
             appendBashHandoff(script, RC_ROOT);
@@ -459,7 +510,8 @@ public final class RootProvisioner {
             script.append("export HISTFILE=\"$HOME/.bash_history\"\n");
             script.append("export HISTSIZE=1000\n");
             script.append("export HISTFILESIZE=2000\n");
-            script.append("export PATH=\"$PATH:").append(BIN_DIR).append("\"\n");
+            script.append("case \":$PATH:\" in *':").append(WRAP_DIR).append(":'*) ;; *) export PATH=\"")
+                  .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append("\" ;; esac\n");
             script.append("export PS1='$PWD şҥ '\n");
             script.append(". '").append(CUSTOM_SHELL).append("' 2>/dev/null\n");
             appendBashHandoff(script, RC_SHELL);
@@ -535,34 +587,14 @@ public final class RootProvisioner {
         script.append("  esac\n");
         script.append("}\n");
         script.append("help() { '").append(SSHD4A_CLI_SCRIPT).append("' help \"$@\"; }\n");
-        // mc: fixed launch. Our own xterm terminfo (mouse prefix ESC[M, no title-stack in smcup)
-        // if we have one for $TERM, plus --stickchars (frames stay readable in PuTTY/KiTTY).
-        // SSHD4A_MC_OPTS replaces the options (empty = none). SSHD4A_MC_TI selects the terminfo:
-        // "sys" = the system one, a directory = use that one, unset = ours.
-        script.append("mc() {\n");
-        script.append("  _sti='").append(BASE_DIR).append("/share/terminfo'\n");
-        script.append("  [ -n \"${SSHD4A_MC_TI:-}\" ] && [ \"$SSHD4A_MC_TI\" != sys ] && _sti=$SSHD4A_MC_TI\n");
-        script.append("  _tc=${TERM%\"${TERM#?}\"}\n");
-        script.append("  if [ \"${SSHD4A_MC_TI:-}\" != sys ] && [ -r \"$_sti/$_tc/$TERM\" ]; then\n");
-        script.append("    _how=\"terminfo $_sti\"\n");
-        script.append("    TERMINFO=\"$_sti\" command mc ${SSHD4A_MC_OPTS---stickchars} \"$@\"\n");
-        script.append("  else\n");
-        script.append("    _how=\"system terminfo (no entry for TERM=$TERM in $_sti)\"\n");
-        script.append("    command mc ${SSHD4A_MC_OPTS---stickchars} \"$@\"\n");
-        script.append("  fi\n");
-        script.append("  _rc=$?\n");
-        script.append("  # a silent failure used to look like \"mc returns to the prompt\": always say why\n");
-        script.append("  [ \"$_rc\" -ne 0 ] && echo \"mc: exited with status $_rc (TERM=$TERM, $_how)\" >&2\n");
-        script.append("  return \"$_rc\"\n");
-        script.append("}\n");
         script.append("SSHD4A_LIB_EOF\n");
         script.append("chmod 644 '").append(RC_LIB).append("'\n");
 
         // rc-user: profile for the plain app-sandbox user (read via $ENV by sh).
         script.append("cat > '").append(RC_USER).append("' <<'SSHD4A_USERRC_EOF'\n");
         script.append(". '").append(RC_LIB).append("' 2>/dev/null\n");
-        script.append("case \":$PATH:\" in *':").append(BIN_DIR).append(":'*) ;; *) export PATH=\"$PATH:")
-              .append(BIN_DIR).append("\" ;; esac\n");
+        script.append("case \":$PATH:\" in *':").append(WRAP_DIR).append(":'*) ;; *) export PATH=\"")
+              .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append("\" ;; esac\n");
         script.append("export TMPDIR='").append(TMP_DIR).append("'\n");
         script.append("export TMUX_TMPDIR='").append(TMP_DIR).append("'\n");
         script.append("export TERMINFO=/system/usr/share/terminfo\n");
@@ -579,8 +611,8 @@ public final class RootProvisioner {
         script.append("# Sshd4a extented - environment for external terminals/apps.\n");
         script.append("# Use:  . ").append(ENV_FILE).append("\n");
         script.append("SSHD4A_BASE='").append(BASE_DIR).append("'; export SSHD4A_BASE\n");
-        script.append("case \":$PATH:\" in *':").append(BIN_DIR).append(":'*) ;; *) PATH=\"$PATH:")
-              .append(BIN_DIR).append("\"; export PATH ;; esac\n");
+        script.append("case \":$PATH:\" in *':").append(WRAP_DIR).append(":'*) ;; *) PATH=\"")
+              .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append("\"; export PATH ;; esac\n");
         script.append("SSHD4A_ENV_EOF\n");
         script.append("chmod 644 '").append(ENV_FILE).append("'\n");
 
@@ -639,6 +671,35 @@ public final class RootProvisioner {
         script.append("chmod 755 '").append(BASE_DIR).append("/share' '").append(BASE_DIR)
               .append("/share/terminfo' '").append(tiDir).append("'\n");
         script.append("chmod 644 '").append(tiDir).append("'/*\n");
+
+        // launcher wrappers (assets/launchers.conf) and sudo
+        script.append("mkdir -p '").append(WRAP_DIR).append("'\n");
+        script.append("chmod 755 '").append(WRAP_DIR).append("'\n");
+        try {
+            for (final String line : readAsset(context, "launchers.conf").split("\n")) {
+                final String l = line.trim();
+                if (l.isEmpty() || l.startsWith("#")) {
+                    continue;
+                }
+                final String[] f = l.split("\\|", -1);
+                if (f.length < 3 || f[0].trim().isEmpty()) {
+                    continue;
+                }
+                final String name = f[0].trim();
+                final String file = WRAP_DIR + "/" + name;
+                script.append("cat > '").append(file).append("' <<'SSHD4A_LAUNCH_EOF'\n")
+                      .append(launcherScript(name, f[1].trim(), f[2].trim(),
+                                             f.length > 3 ? f[3].trim() : ""))
+                      .append("SSHD4A_LAUNCH_EOF\n");
+                script.append("chmod 755 '").append(file).append("'\n");
+            }
+        } catch (@NonNull final Exception e) {
+            Log.w(TAG, "launchers.conf not processed", e);
+        }
+        script.append("cat > '").append(SUDO_SCRIPT).append("' <<'SSHD4A_SUDO_EOF'\n");
+        script.append(readAsset(context, "sudo"));
+        script.append("SSHD4A_SUDO_EOF\n");
+        script.append("chmod 755 '").append(SUDO_SCRIPT).append("'\n");
 
         // help text, in the app's UI language (Russian when the app locale is ru, else English)
         final String lang = context.getResources().getConfiguration().getLocales().get(0).getLanguage();

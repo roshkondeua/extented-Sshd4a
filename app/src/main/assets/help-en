@@ -58,13 +58,18 @@ TMUX
   tmux-shell.sock, tmux-user.sock) and etc/tmux.conf. Roles do not share
   sessions: a session started as root is not visible to shell.
 
-MC (Midnight Commander)
-  `mc` is a shell function: it uses Sshd4a's own xterm terminfo (mouse works in PuTTY,
-  KiTTY and similar) and the --stickchars option. Change the options with
-  SSHD4A_MC_OPTS (set it empty for none). SSHD4A_MC_TI=sys uses the system terminfo
-  instead of ours. `command mc` runs the plain binary. Manual fallback that is known to work:
-  TERMINFO=/data/local/tmp/Sshd4a/share/terminfo command mc --stickchars
-  If mc exits with an error, the function prints the exit status and which terminfo it used.
+LAUNCHERS (mc and other tools)
+  Tools listed in assets/launchers.conf start through a wrapper script in
+  /data/local/tmp/Sshd4a/wrap (first in PATH). For mc: Sshd4a's own xterm terminfo
+  (the mouse works in PuTTY/KiTTY) and the --stickchars option.
+  SSHD4A_MC_OPTS="..." replaces the options (empty = none); SSHD4A_TI=sys uses the
+  system terminfo; SSHD4A_DEBUG=1 logs to tmp/launcher.log. The plain binary is
+  /data/local/tmp/Sshd4a/bin/mc. More: docs/TOOL-LAUNCHERS.md.
+
+SUDO
+  sudo CMD [ARGS]          run as root (su 0 sh -c, works where "su -c" does not)
+  sudo -u shell|UID CMD    as shell (2000) or a numeric uid;  sudo -s = root shell
+  SUDO_SU_STYLE=c switches to the "su UID -c CMD" form.
 
 AUTOSTART
   Every role has a folder  ~/autostart.d  (root/home, shell/home, and the

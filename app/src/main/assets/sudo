@@ -1,0 +1,79 @@
+#!/system/bin/sh
+# sudo for Android shells: run a command as root (or another uid) through su.
+# Works with su binaries that do NOT understand "su -c CMD": it uses "su UID sh -c CMD".
+# Standalone - it needs nothing from Sshd4a; copy it to any device and chmod 755.
+#
+# Usage: sudo [-u root|shell|UID] [-s] [--] [command [args...]]
+#   -u USER   target: root (default, uid 0), shell (uid 2000) or a numeric uid
+#   -s        interactive shell as that user (also when no command is given)
+# Environment:
+#   SUDO_SU_STYLE=uid   (default) su UID sh -c CMD
+#   SUDO_SU_STYLE=c     su UID -c CMD   (for su binaries where that is the working form)
+# TERM, TERMINFO, PATH, LANG and the current directory are passed on explicitly,
+# so the target command sees the same terminal setup.
+
+usage() {
+    echo "Usage: sudo [-u root|shell|UID] [-s] [--] [command [args...]]"
+}
+
+user=0
+interactive=
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -u)
+            shift
+            case "$1" in
+                root) user=0 ;;
+                shell) user=2000 ;;
+                ''|*[!0-9]*) echo "sudo: unknown user '$1'" >&2; exit 2 ;;
+                *) user=$1 ;;
+            esac
+            shift
+            ;;
+        -s) interactive=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        --) shift; break ;;
+        -*) echo "sudo: unknown option $1" >&2; usage >&2; exit 2 ;;
+        *) break ;;
+    esac
+done
+
+if ! command -v su >/dev/null 2>&1; then
+    echo "sudo: no su binary found" >&2
+    exit 127
+fi
+
+[ $# -eq 0 ] && interactive=1
+
+if [ -n "$interactive" ]; then
+    # keep the Sshd4a profile for root when it exists
+    if [ "$user" = 0 ] && [ -r /data/local/tmp/Sshd4a/etc/rc-root ]; then
+        ENV=/data/local/tmp/Sshd4a/etc/rc-root exec su "$user" sh
+    fi
+    exec su "$user" sh
+fi
+
+# already that user: just run it
+if [ "$(id -u)" = "$user" ]; then
+    exec "$@"
+fi
+
+quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
+pre="cd $(quote "$PWD") 2>/dev/null"
+for v in TERM TERMINFO PATH LANG; do
+    eval "val=\${$v-}"
+    [ -n "$val" ] && pre="$pre; export $v=$(quote "$val")"
+done
+
+cmd="$pre;"
+for a in "$@"; do
+    cmd="$cmd $(quote "$a")"
+done
+
+if [ "${SUDO_SU_STYLE:-uid}" = c ]; then
+    exec su "$user" -c "$cmd"
+fi
+exec su "$user" sh -c "$cmd"

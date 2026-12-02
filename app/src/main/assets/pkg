@@ -100,6 +100,8 @@ pkg_status() {
         return
     fi
     p=$(command -v "$1" 2>/dev/null)
+    # our own launcher wrappers (wrap/) are not "the system"
+    case "$p" in "$BASE/wrap/"*) p="" ;; esac
     if [ -n "$p" ]; then
         echo "system:$p"
     else

@@ -59,14 +59,18 @@ TMUX
   tmux-shell.sock, tmux-user.sock) и etc/tmux.conf. Сессии ролей не пересекаются:
   сессия, запущенная под root, не видна под shell.
 
-MC (Midnight Commander)
-  `mc` — функция оболочки: использует собственное описание терминала xterm из Sshd4a
-  (мышь работает в PuTTY, KiTTY и подобных) и параметр --stickchars. Параметры меняются
-  переменной SSHD4A_MC_OPTS (пустое значение — без параметров). SSHD4A_MC_TI=sys включает
-  системное описание терминала вместо нашего. `command mc` запускает обычный бинарник.
-  Проверенный ручной запуск:
-  TERMINFO=/data/local/tmp/Sshd4a/share/terminfo command mc --stickchars
-  Если mc завершился с ошибкой, функция напишет код выхода и какое описание терминала использовано.
+ЛАУНЧЕРЫ (mc и другие утилиты)
+  Утилиты из assets/launchers.conf запускаются через скрипт-обёртку в
+  /data/local/tmp/Sshd4a/wrap (первый в PATH). Для mc: собственное описание терминала
+  xterm (мышь работает в PuTTY/KiTTY) и параметр --stickchars.
+  SSHD4A_MC_OPTS="..." заменяет параметры (пусто — без параметров); SSHD4A_TI=sys
+  включает системное описание терминала; SSHD4A_DEBUG=1 пишет в tmp/launcher.log.
+  Голый бинарник: /data/local/tmp/Sshd4a/bin/mc. Подробнее: docs/TOOL-LAUNCHERS.md.
+
+SUDO
+  sudo КОМАНДА [АРГ...]    выполнить от root (su 0 sh -c; работает там, где не работает "su -c")
+  sudo -u shell|UID КОМАНДА  от shell (2000) или числового uid;  sudo -s = оболочка root
+  SUDO_SU_STYLE=c переключает на форму "su UID -c КОМАНДА".
 
 АВТОЗАПУСК
   У каждой роли есть папка  ~/autostart.d  (root/home, shell/home и домашняя папка
