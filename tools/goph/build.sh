@@ -32,6 +32,7 @@ grep -q -- '-ip' "$WORK/h64.txt"
 qemu-arm "$OUT/goph-armv7" -h 2>&1 | tee "$WORK/h32.txt" || true
 grep -q -- '-ip' "$WORK/h32.txt"
 
+mkdir -p "$ROOT/docs/third-party"
 cp LICENSE "$ROOT/docs/third-party/goph-LICENSE.txt"
 
 python3 - "$ROOT/docs/pkg-index/default.list" "$OUT" "$BASE" "$SHORT" <<'PY'
