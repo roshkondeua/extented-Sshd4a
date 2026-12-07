@@ -1,0 +1,102 @@
++ REF=f09ed48
+++ git rev-parse --show-toplevel
++ ROOT=/home/runner/work/extented-Sshd4a/extented-Sshd4a
+++ mktemp -d
++ WORK=/tmp/tmp.ekvcxkWsvj
++ OUT=/home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/pkg-index/binaries
++ BASE=https://raw.githubusercontent.com/roshkondeua/extented-Sshd4a/main/docs/pkg-index/binaries
++ git clone https://github.com/melbahja/goph /tmp/tmp.ekvcxkWsvj/goph
+Cloning into '/tmp/tmp.ekvcxkWsvj/goph'...
++ cd /tmp/tmp.ekvcxkWsvj/goph
++ git checkout f09ed48
+Note: switching to 'f09ed48'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+HEAD is now at f09ed48 enh: make example password first
+++ git rev-parse --short=7 HEAD
++ SHORT=f09ed48
++ cp /home/runner/work/extented-Sshd4a/extented-Sshd4a/tools/goph/dns_android.go examples/goph/
++ go version
+go version go1.25.14 linux/amd64
++ mkdir -p /home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/pkg-index/binaries
++ build arm64 '' goph-aarch64
++ GOOS=linux
++ GOARCH=arm64
++ GOARM=
++ CGO_ENABLED=0
++ go build -trimpath -ldflags '-s -w' -o /home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/pkg-index/binaries/goph-aarch64 ./examples/goph
+go: downloading github.com/pkg/sftp v1.13.11
+go: downloading golang.org/x/crypto v0.54.0
+go: downloading golang.org/x/net v0.57.0
+go: downloading github.com/kr/fs v0.1.0
+go: downloading golang.org/x/term v0.45.0
+go: downloading golang.org/x/sys v0.47.0
++ build arm 7 goph-armv7
++ GOOS=linux
++ GOARCH=arm
++ GOARM=7
++ CGO_ENABLED=0
++ go build -trimpath -ldflags '-s -w' -o /home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/pkg-index/binaries/goph-armv7 ./examples/goph
++ file /home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/pkg-index/binaries/goph-aarch64 /home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/pkg-index/binaries/goph-armv7
+/home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/pkg-index/binaries/goph-aarch64: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, BuildID[sha1]=2492e18f1f5f6d2b644c9b6b27c9dbb1c168de43, stripped
+/home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/pkg-index/binaries/goph-armv7:   ELF 32-bit LSB executable, ARM, EABI5 version 1 (SYSV), statically linked, BuildID[sha1]=a68b01e8f36309a5967c6e87d7dd2683847d93ca, stripped
++ qemu-aarch64 /home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/pkg-index/binaries/goph-aarch64 -h
++ tee /tmp/tmp.ekvcxkWsvj/h64.txt
+Usage of /home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/pkg-index/binaries/goph-aarch64:
+  -agent
+    	use ssh agent for authentication (unix systems only).
+  -cmd string
+    	command to run.
+  -ip string
+    	machine ip address. (default "127.0.0.1")
+  -key string
+    	private key path. (default "/home/runner/.ssh/id_rsa")
+  -pass
+    	ask for ssh password instead of private key.
+  -passphrase
+    	ask for private key passphrase.
+  -port uint
+    	ssh port number. (default 22)
+  -timeout duration
+    	interrupt a command with SIGINT after a given timeout (0 means no timeout)
+  -user string
+    	ssh user. (default "runner")
++ grep -q -- -ip /tmp/tmp.ekvcxkWsvj/h64.txt
++ qemu-arm /home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/pkg-index/binaries/goph-armv7 -h
++ tee /tmp/tmp.ekvcxkWsvj/h32.txt
+Usage of /home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/pkg-index/binaries/goph-armv7:
+  -agent
+    	use ssh agent for authentication (unix systems only).
+  -cmd string
+    	command to run.
+  -ip string
+    	machine ip address. (default "127.0.0.1")
+  -key string
+    	private key path. (default "/home/runner/.ssh/id_rsa")
+  -pass
+    	ask for ssh password instead of private key.
+  -passphrase
+    	ask for private key passphrase.
+  -port uint
+    	ssh port number. (default 22)
+  -timeout duration
+    	interrupt a command with SIGINT after a given timeout (0 means no timeout)
+  -user string
+    	ssh user. (default "runner")
++ grep -q -- -ip /tmp/tmp.ekvcxkWsvj/h32.txt
++ cp LICENSE /home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/third-party/goph-LICENSE.txt
+cp: cannot create regular file '/home/runner/work/extented-Sshd4a/extented-Sshd4a/docs/third-party/goph-LICENSE.txt': No such file or directory
