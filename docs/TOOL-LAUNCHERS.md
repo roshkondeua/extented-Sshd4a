@@ -65,3 +65,25 @@ sudo mc                             # mc от root, окружение терм�
 
 Использует форму `su UID sh -c КОМАНДА`: на некоторых устройствах `su -c КОМАНДА` не работает (у владельца так на 32-битном устройстве). Если на устройстве рабочая именно форма `-c`:
 `SUDO_SU_STYLE=c sudo ...`. Аргументы квотируются, поэтому пробелы и кавычки передаются как есть.
+
+## 6. Go-программы (пример: goph)
+
+`goph` в пакетном менеджере — это учебный консольный клиент из библиотеки [melbahja/goph](https://github.com/melbahja/goph) (MIT; каталог `examples/goph`). Собирается в CI:
+`.github/workflows/goph-build.yml` + `tools/goph/build.sh` (Go ≥ 1.25, статически, `CGO_ENABLED=0`, `linux/arm64` и `linux/arm` ARMv7). Скрипт сам кладёт бинарники
+в `docs/pkg-index/binaries/` (`goph-aarch64`, `goph-armv7`), пересчитывает sha256 и обновляет строки `goph|…` в `default.list`; лицензия — `docs/third-party/goph-LICENSE.txt`.
+Запуск: Actions → «Build goph» → Run workflow (параметр `goph_ref` — коммит/тег goph; по умолчанию `f09ed48`). При ошибке лог лежит в ветке `ci-logs` (`ci-logs/goph-<run_id>.log`).
+
+```
+pkg update && pkg install goph
+goph -ip ХОСТ -port 22 -user ИМЯ -key ~/.ssh/id_ed25519 -cmd 'uname -a'    # ключ
+goph -ip ХОСТ -user ИМЯ -pass -cmd id                                       # пароль спросит
+goph -ip ХОСТ -user ИМЯ -key КЛЮЧ                                           # игрушечный интерактив: команды по одной, upload/download, без PTY
+```
+
+Известные особенности:
+- **DNS.** У Go на Android нет `/etc/resolv.conf`, поэтому имена хостов не разрешались бы (IP работают). Сборка добавляет `tools/goph/dns_android.go`: если файла нет, берётся
+  `1.1.1.1:53`; свой сервер — `SSHD4A_DNS=ip[:порт]`. Это та же беда, что у curl с c-ares.
+- Интерактивный режим — демонстрационный: нет PTY (не годится для `mc`, `htop`, `tmux`), нет проброса портов (`-L`/`-R`), на неизвестный хост спрашивает `yes`/`no` и пишет `~/.ssh/known_hosts` (у ролей root и shell `HOME` свой).
+- Для полноценного SSH-клиента на устройстве больше подходит `dbclient` из dropbear (PTY, `-L`/`-R`, ключи): его можно собрать из исходников, уже лежащих в репозитории.
+
+Проверка в CI и вручную: оба бинарника стартуют под qemu (`-h`), а в песочнице (qemu-user + локальный OpenSSH) выполнили команду по ключу, запросили подтверждение хоста и записали `known_hosts` (arm64 и ARMv7). На устройстве **не проверено**.

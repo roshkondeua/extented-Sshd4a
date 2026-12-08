@@ -160,7 +160,7 @@ root и shell — из одного `su`-скрипта (shell через вло
 - Проверка sha256 бинарника и optional bundle; безопасное извлечение MC data files.
 - Без `--force` не перекрывает то, что уже есть в системе.
 - Индекс по умолчанию — в основном bnsmb/binaries-for-Android (только arm64), плюс собственные
-  сборки bash для обеих архитектур. Под armeabi-v7a пока только bash.
+  сборки bash для обеих архитектур. Под armeabi-v7a: bash и goph (Go SSH-клиент, собирается в CI, см. `docs/TOOL-LAUNCHERS.md`, раздел 6).
 - Устанавливает в `bin/`, принадлежащий root: для роли user установка не работает.
 - Короткое имя `busybox`: обёртка `bin/busybox` запускает `libbusybox.so` из `nativeLibraryDir`
   (не перезаписывает настоящий busybox, установленный через pkg). **[не проверено]**
