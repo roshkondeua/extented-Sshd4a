@@ -1,0 +1,5 @@
+sheftprun - https://github.com/odsakr/sheftprun
+Built by CI (tools/sheftprun/build.sh) from commit 000c874f4f1b65279258868a4e740823b8b325b4.
+Dependencies refreshed before the build: 1 (golang.org/x/crypto, golang.org/x/net, golang.org/x/sys).
+Upstream repository contained no LICENSE file at that commit; ask the author before redistributing outside this project.
+A snapshot of the source is kept next to this file: sheftprun-src-000c874.tar.gz
