@@ -1,0 +1,50 @@
+name: Build sheftprun (static Go SSH tool for the Sshd4a package manager)
+
+on:
+  workflow_dispatch:
+    inputs:
+      sheft_ref:
+        description: sheftprun commit to build (default: the reviewed one)
+        default: 000c874f4f1b65279258868a4e740823b8b325b4
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+      - name: Install qemu-user and openssh-server (smoke and integration tests)
+        run: sudo apt-get update && sudo apt-get install -y qemu-user openssh-server python3
+      - name: Build binaries and update the package index
+        env:
+          SHEFT_REF: ${{ inputs.sheft_ref }}
+        run: tools/sheftprun/build.sh 2>&1 | tee build-output.log
+        shell: bash
+      - name: Save build log on failure
+        if: failure()
+        run: |
+          mkdir -p ci-logs
+          tail -c 90000 build-output.log > "ci-logs/sheftprun-${{ github.run_id }}.log"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git config user.name "CI Bot"
+          git add -f ci-logs/
+          git commit -m "ci: sheftprun build log for run ${{ github.run_id }}" || echo "nothing to commit"
+          git push origin HEAD:ci-logs -f
+      - name: Commit binaries and index to main
+        run: |
+          git config user.email "ci-bot@users.noreply.github.com"
+          git config user.name "CI Bot"
+          git add docs/pkg-index docs/third-party
+          git commit -m "pkg: add sheftprun (built by CI from a pinned upstream commit, with a source snapshot)" || { echo "nothing to commit"; exit 0; }
+          git pull --rebase origin main
+          git push origin HEAD:main
