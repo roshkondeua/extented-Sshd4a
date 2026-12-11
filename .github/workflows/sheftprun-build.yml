@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       sheft_ref:
-        description: sheftprun commit to build (default: the reviewed one)
+        description: 'sheftprun commit to build (the reviewed one by default)'
         default: 000c874f4f1b65279258868a4e740823b8b325b4
 
 permissions:
