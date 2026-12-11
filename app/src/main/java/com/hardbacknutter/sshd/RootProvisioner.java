@@ -322,7 +322,7 @@ public final class RootProvisioner {
     static SuResult runAsSuCapture(@NonNull final Context context,
                                    @NonNull final String script) {
         try {
-            final Process process = new ProcessBuilder("su")
+            final Process process = new ProcessBuilder(SuLocator.command())
                     .redirectErrorStream(true)
                     .start();
             try (OutputStream os = process.getOutputStream()) {
@@ -379,6 +379,19 @@ public final class RootProvisioner {
               .append("' '").append(TMP_DIR).append("'\n");
         script.append("chmod 755 '").append(BASE_DIR).append("' '")
               .append(BIN_DIR).append("' '").append(ETC_DIR).append("'\n");
+        final String suPath = SuLocator.find();
+        if (suPath != null) {
+            final String quotedSu = SuLocator.shellQuote(suPath);
+            script.append("printf '%s\\n' ").append(quotedSu).append(" > '")
+                  .append(ETC_DIR).append("/su-path'\n");
+            script.append("chmod 644 '").append(ETC_DIR).append("/su-path'\n");
+            // Use a symlink rather than an app-generated executable script.
+            script.append("ln -sf ").append(quotedSu).append(" '")
+                  .append(BIN_DIR).append("/su'\n");
+        } else {
+            script.append("rm -f '").append(ETC_DIR).append("/su-path' '")
+                  .append(BIN_DIR).append("/su'\n");
+        }
         // Real /tmp equivalent - many unix tools (tmux, various daemons/sockets)
         // assume it exists and fail cryptically otherwise ("no suitable socket
         // path" etc. - Android has no /tmp at all). Sticky bit (the leading 1),
@@ -475,6 +488,8 @@ public final class RootProvisioner {
             script.append("export HISTFILESIZE=2000\n");
             script.append("case \":$PATH:\" in *':").append(WRAP_DIR).append(":'*) ;; *) export PATH=\"")
                   .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append("\" ;; esac\n");
+            script.append("case \":$PATH:\" in *':/product/bin:'*) ;; *) export PATH=\"")
+                  .append(SuLocator.ANDROID_SYSTEM_PATH).append(":$PATH\" ;; esac\n");
             script.append("export PS1='$PWD # '\n");
             script.append(". '").append(CUSTOM_ROOT).append("' 2>/dev/null\n");
             appendBashHandoff(script, RC_ROOT);
@@ -512,6 +527,8 @@ public final class RootProvisioner {
             script.append("export HISTFILESIZE=2000\n");
             script.append("case \":$PATH:\" in *':").append(WRAP_DIR).append(":'*) ;; *) export PATH=\"")
                   .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append("\" ;; esac\n");
+            script.append("case \":$PATH:\" in *':/product/bin:'*) ;; *) export PATH=\"")
+                  .append(SuLocator.ANDROID_SYSTEM_PATH).append(":$PATH\" ;; esac\n");
             script.append("export PS1='$PWD şҥ '\n");
             script.append(". '").append(CUSTOM_SHELL).append("' 2>/dev/null\n");
             appendBashHandoff(script, RC_SHELL);
@@ -595,6 +612,8 @@ public final class RootProvisioner {
         script.append(". '").append(RC_LIB).append("' 2>/dev/null\n");
         script.append("case \":$PATH:\" in *':").append(WRAP_DIR).append(":'*) ;; *) export PATH=\"")
               .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append("\" ;; esac\n");
+        script.append("case \":$PATH:\" in *':/product/bin:'*) ;; *) export PATH=\"")
+              .append(SuLocator.ANDROID_SYSTEM_PATH).append(":$PATH\" ;; esac\n");
         script.append("export TMPDIR='").append(TMP_DIR).append("'\n");
         script.append("export TMUX_TMPDIR='").append(TMP_DIR).append("'\n");
         script.append("export TERMINFO=/system/usr/share/terminfo\n");
@@ -766,7 +785,7 @@ public final class RootProvisioner {
     private static boolean runAsSu(@NonNull final Context context,
                                    @NonNull final String script) {
         try {
-            final Process process = new ProcessBuilder("su")
+            final Process process = new ProcessBuilder(SuLocator.command())
                     .redirectErrorStream(true)
                     .start();
 

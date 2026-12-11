@@ -80,6 +80,44 @@
 #define SSHD4A_STRINGIFY(x) #x
 #define SSHD4A_TOSTRING(x) SSHD4A_STRINGIFY(x)
 #define SSHD4A_TARGET_UID_STR SSHD4A_TOSTRING(SSHD4A_SU_TARGET_UID)
+
+/* Android app/Dropbear PATH values may omit the partition holding su. */
+static const char *find_su(void) {
+    static char configured[512];
+    static const char *candidates[] = {
+        "/product/bin/su", "/system/bin/su", "/system_ext/bin/su",
+        "/system/xbin/su", "/debug_ramdisk/su", "/vendor/bin/su",
+        "/vendor/xbin/su", "/odm/bin/su", "/apex/com.android.runtime/bin/su",
+        "/data/adb/ksu/bin/su", "/data/adb/ap/bin/su", "/sbin/su", "/su/bin/su"
+    };
+    FILE *f = fopen("/data/local/tmp/Sshd4a/etc/su-path", "r");
+    if (f != NULL) {
+        if (fgets(configured, sizeof(configured), f) != NULL) {
+            configured[strcspn(configured, "\r\n")] = '\0';
+            fclose(f);
+            if (configured[0] == '/' && access(configured, X_OK) == 0) {
+                return configured;
+            }
+        } else {
+            fclose(f);
+        }
+    }
+    for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); i++) {
+        if (access(candidates[i], X_OK) == 0) {
+            return candidates[i];
+        }
+    }
+    return NULL;
+}
+
+static void exec_su(char **argv) {
+    const char *su = find_su();
+    if (su != NULL) {
+        execv(su, argv);
+    } else {
+        execvp(argv[0], argv);
+    }
+}
 /* SSHD4A_HOME_DIR / SSHD4A_RC_FILE are passed in already-quoted from CMake
  * (SSHD4A_HOME_DIR="/some/path"), used directly as string literals below -
  * NOT run through SSHD4A_TOSTRING (that's only for the numeric UID). */
@@ -107,7 +145,8 @@ int main(int argc, char **argv) {
         char full_cmd[4096];
         snprintf(full_cmd, sizeof(full_cmd),
                  "cd '" SSHD4A_HOME_DIR "' 2>/dev/null; %s", cmd);
-        execlp("su", "su", SSHD4A_TARGET_UID_STR, "sh", "-c", full_cmd, (char *) NULL);
+        char *su_argv[] = {"su", SSHD4A_TARGET_UID_STR, "sh", "-c", full_cmd, NULL};
+        exec_su(su_argv);
 
     } else {
         /* Interactive login: bare "su UID sh" - the ONE form confirmed, by
@@ -148,7 +187,8 @@ int main(int argc, char **argv) {
          */
         debug_log("interactive-mode, setenv ENV, about to exec bare su -> sh");
         setenv("ENV", SSHD4A_RC_FILE, 1);
-        execlp("su", "su", SSHD4A_TARGET_UID_STR, "sh", (char *) NULL);
+        char *su_argv[] = {"su", SSHD4A_TARGET_UID_STR, "sh", NULL};
+        exec_su(su_argv);
     }
 
     /* execlp() only returns on failure. */

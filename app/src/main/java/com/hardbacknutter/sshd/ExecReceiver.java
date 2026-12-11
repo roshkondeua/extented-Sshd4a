@@ -166,7 +166,7 @@ public class ExecReceiver extends BroadcastReceiver {
             final String uid = "root".equals(execAs) ? "0" : "2000";
             // same positional "su UID sh -c cmd" form used everywhere else
             // in this fork - see su-login-shell.c for why.
-            process = new ProcessBuilder("su", uid, "sh", "-c", cmd)
+            process = new ProcessBuilder(SuLocator.command(), uid, "sh", "-c", cmd)
                     .redirectErrorStream(true).start();
         } else {
             process = new ProcessBuilder("sh", "-c", cmd)

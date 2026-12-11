@@ -1025,10 +1025,11 @@ static void execchild(const void *user_data) {
 	addnewvar("LOGNAME", ses.authstate.pw_name);
 	addnewvar("HOME", ses.authstate.pw_dir);
 	addnewvar("SHELL", get_user_shell());
+	/* Android root managers may place su in /product/bin or /system_ext/bin. */
 	if (getuid() == 0) {
-		addnewvar("PATH", DEFAULT_ROOT_PATH);
+		addnewvar("PATH", "/product/bin:/system_ext/bin:/debug_ramdisk:/apex/com.android.runtime/bin:/system/bin:/system/xbin:/vendor/bin:/vendor/xbin:/odm/bin:/bin:" DEFAULT_ROOT_PATH);
 	} else {
-		addnewvar("PATH", DEFAULT_PATH);
+		addnewvar("PATH", "/product/bin:/system_ext/bin:/debug_ramdisk:/apex/com.android.runtime/bin:/system/bin:/system/xbin:/vendor/bin:/vendor/xbin:/odm/bin:/bin:" DEFAULT_PATH);
 	}
 	if (cp != NULL) {
 		addnewvar("LANG", cp);

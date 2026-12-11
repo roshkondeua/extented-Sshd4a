@@ -2,6 +2,12 @@ name: Build APK
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish a prerelease after a successful build
+        required: false
+        type: boolean
+        default: false
   push:
     tags:
       - 'v*'
@@ -120,7 +126,7 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
 
       - name: Publish GitHub Release with APK
-        if: success()
+        if: success() && (github.event_name != 'workflow_dispatch' || inputs.publish_release)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
