@@ -1,0 +1,23 @@
+Sshd4a extented 1.13.2.47 — тестовый hotfix DNS для shell и BusyBox
+
+Диагностика на Redmi Note 8 Pro
+
+- В root и обычной пользовательской SSH-сессии Android разрешал DNS-имена. В shell-сессии UID 2000 состоял только в группе shell и не мог обращаться к /dev/socket/dnsproxyd, принадлежащему root:inet.
+- HTTPS-подключение shell к raw.githubusercontent.com по указанному IP возвращало HTTP 200, но без явного IP ping и curl не разрешали имя.
+- Временный запуск shell с `su -g 2000 -G 3003 2000` добавил группу inet. DNS-разрешение заработало, а TTY сохранился.
+- `pkg update` отдельно блокировался вызовом BusyBox: приложение запускало multicall ELF с именем `libbusybox.so`, и BusyBox отвечал `applet not found`.
+- В пользовательской сессии приложения скрипт `pkg` запрещено запускать напрямую, хотя его можно вызвать через `/system/bin/sh`. Пользователь приложения не имеет права записи в `/data/local/tmp/Sshd4a/etc` и каталог кэша. Эта версия не меняет эту модель доступа.
+
+Что меняется в 1.13.2.47
+
+1. SSH shell-роли
+
+Для интерактивных и командных shell-сессий Magisk `su` получает основную группу 2000 и дополнительную группу 3003 (`inet`). Для интерактивного входа остаётся вариант без `-c`, который проверен на устройстве с TTY. Root-входы не меняются.
+
+2. BusyBox и `pkg`
+
+Provisioning создаёт ссылку с basename `busybox` на bundled `libbusybox.so`. Wrapper вызывает ELF через эту ссылку, чтобы BusyBox мог распознать мультиапплетный режим и выполнить `wget`, `md5sum`, `sha256sum` и `tar`.
+
+3. Версия и проверка
+
+Версия приложения повышена с 1.13.2.46 до 1.13.2.47. APK должен быть собран GitHub Actions с `publish_release=false`. До публикации prerelease владелец должен установить тестовый APK и проверить root/shell-входы, `ver`, `id`, `tty`, DNS в shell, `busybox --help` и `pkg update` в shell и root.

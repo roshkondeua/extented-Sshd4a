@@ -146,7 +146,7 @@ int main(int argc, char **argv) {
         snprintf(full_cmd, sizeof(full_cmd),
                  "cd '" SSHD4A_HOME_DIR "' 2>/dev/null; %s", cmd);
         char *su_argv_root[] = {"su", "-c", full_cmd, NULL};
-        char *su_argv_shell[] = {"su", "2000", "-c", full_cmd, NULL};
+        char *su_argv_shell[] = {"su", "-g", "2000", "-G", "3003", "2000", "-c", full_cmd, NULL};
 #if SSHD4A_SU_TARGET_UID == 0
         exec_su(su_argv_root);
 #else
@@ -175,6 +175,10 @@ int main(int argc, char **argv) {
          *   appears to do something session-related internally for -c
          *   invocations specifically.
          *
+         * The shell role also needs Android's inet supplementary group (3003)
+         * to access /dev/socket/dnsproxyd. On the target Redmi Note 8 Pro,
+         * adding this group restored hostname lookup and preserved the TTY.
+         *
          * The fix: let su start its default interactive shell, then let its
          * rc file `exec` into bash - see the
          * rc file (SSHD4A_RC_FILE, written by RootProvisioner) sourced via
@@ -197,7 +201,7 @@ int main(int argc, char **argv) {
 #if SSHD4A_SU_TARGET_UID == 0
         char *su_argv[] = {"su", NULL};
 #else
-        char *su_argv[] = {"su", "2000", NULL};
+        char *su_argv[] = {"su", "-g", "2000", "-G", "3003", "2000", NULL};
 #endif
         exec_su(su_argv);
     }

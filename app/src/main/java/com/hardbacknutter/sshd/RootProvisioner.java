@@ -43,6 +43,7 @@ public final class RootProvisioner {
     static final String ROOT_HOME = BASE_DIR + "/root/home";
     static final String SHELL_HOME = BASE_DIR + "/shell/home";
     static final String BIN_DIR = BASE_DIR + "/bin";
+    static final String BUSYBOX_DIR = BASE_DIR + "/busybox";
     static final String ETC_DIR = BASE_DIR + "/etc";
     static final String TMP_DIR = BASE_DIR + "/tmp";
     static final String TMUX_CONF = ETC_DIR + "/tmux.conf";
@@ -591,13 +592,15 @@ public final class RootProvisioner {
         script.append("# su            -> root          su root|r\n");
         script.append("# su shell|s    -> shell (2000)\n");
         script.append("# su user|u     -> the app's own uid (sandbox)\n");
-        script.append("# anything else is passed to the system su unchanged (e.g. su 2000).\n");
+        script.append("# anything else is passed to the system su unchanged (e.g. su 0).\n");
         script.append("su() {\n");
         script.append("  case \"$1\" in\n");
         script.append("    ''|root|r)  SSHD4A_SHELL_UPGRADED= ENV='").append(RC_ROOT)
               .append("' command su ;;\n");
         script.append("    shell|s)    SSHD4A_SHELL_UPGRADED= ENV='").append(RC_SHELL)
-              .append("' command su 2000 ;;\n");
+              .append("' command su -g 2000 -G 3003 2000 ;;\n");
+        script.append("    2000)       shift; SSHD4A_SHELL_UPGRADED= ENV='").append(RC_SHELL)
+              .append("' command su -g 2000 -G 3003 2000 \"$@\" ;;\n");
         script.append("    user|u)     SSHD4A_SHELL_UPGRADED= ENV='").append(RC_USER)
               .append("' command su ").append(appUid).append(" sh ;;\n");
         script.append("    *)          command su \"$@\" ;;\n");
@@ -730,15 +733,19 @@ public final class RootProvisioner {
         script.append("SSHD4A_HELP_EOF\n");
         script.append("chmod 644 '").append(ETC_DIR).append("/help.txt'\n");
 
-        // short `busybox` name for every role (the real binary is libbusybox.so in the
-        // app's native library dir). Never replaces a real busybox installed via pkg.
+        // Give the bundled multicall ELF a path whose basename is `busybox`.
+        // BusyBox dispatches applets from argv[0]; invoking it as libbusybox.so
+        // produces "libbusybox.so: applet not found" instead of running wget/md5sum.
+        script.append("mkdir -p '").append(BUSYBOX_DIR).append("'\n");
+        script.append("ln -sf '").append(context.getApplicationInfo().nativeLibraryDir)
+              .append("/libbusybox.so' '").append(BUSYBOX_DIR).append("/busybox'\n");
+        // Short `busybox` command for every role. Never replaces a real busybox installed via pkg.
         script.append("if [ ! -e '").append(BIN_DIR).append("/busybox' ] || grep -q SSHD4A_BUSYBOX_WRAPPER '")
               .append(BIN_DIR).append("/busybox' 2>/dev/null; then\n");
         script.append("cat > '").append(BIN_DIR).append("/busybox' <<'SSHD4A_BB_EOF'\n");
         script.append("#!/system/bin/sh\n");
         script.append("# SSHD4A_BUSYBOX_WRAPPER - regenerated on every provisioning run\n");
-        script.append("exec '").append(context.getApplicationInfo().nativeLibraryDir)
-              .append("/libbusybox.so' \"$@\"\n");
+        script.append("exec '").append(BUSYBOX_DIR).append("/busybox' \"$@\"\n");
         script.append("SSHD4A_BB_EOF\n");
         script.append("chmod 755 '").append(BIN_DIR).append("/busybox'\n");
         script.append("fi\n");
