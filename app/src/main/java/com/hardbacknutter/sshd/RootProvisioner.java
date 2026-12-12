@@ -261,7 +261,7 @@ public final class RootProvisioner {
             }
             if (needShell) {
                 final String d = SHELL_HOME + "/" + AUTOSTART_DIR_NAME;
-                sc.append("su 2000 sh <<'SSHD4A_AUTO_EOF'\n");
+                sc.append("su 2000 <<'SSHD4A_AUTO_EOF'\n");
                 sc.append("for f in '").append(d).append("'/*; do [ -f \"$f\" ] && ")
                   .append("( sh \"$f\" >> '").append(SHELL_HOME).append("/autostart.log' 2>&1 </dev/null & ); done\n");
                 sc.append("SSHD4A_AUTO_EOF\n");
@@ -576,7 +576,7 @@ public final class RootProvisioner {
         // (ssh user@host version), not just inside an interactive session.
         script.append("cat > '").append(VERSION_SCRIPT).append("' <<'SSHD4A_CLI_EOF'\n");
         script.append("#!/system/bin/sh\n");
-        script.append("exec '").append(SSHD4A_CLI_SCRIPT).append("' --version\n");
+        script.append("exec /system/bin/sh '").append(SSHD4A_CLI_SCRIPT).append("' --version\n");
         script.append("SSHD4A_CLI_EOF\n");
         script.append("chmod 755 '").append(VERSION_SCRIPT).append("'\n");
 
@@ -595,15 +595,18 @@ public final class RootProvisioner {
         script.append("su() {\n");
         script.append("  case \"$1\" in\n");
         script.append("    ''|root|r)  SSHD4A_SHELL_UPGRADED= ENV='").append(RC_ROOT)
-              .append("' command su 0 sh ;;\n");
+              .append("' command su ;;\n");
         script.append("    shell|s)    SSHD4A_SHELL_UPGRADED= ENV='").append(RC_SHELL)
-              .append("' command su 2000 sh ;;\n");
+              .append("' command su 2000 ;;\n");
         script.append("    user|u)     SSHD4A_SHELL_UPGRADED= ENV='").append(RC_USER)
               .append("' command su ").append(appUid).append(" sh ;;\n");
         script.append("    *)          command su \"$@\" ;;\n");
         script.append("  esac\n");
         script.append("}\n");
-        script.append("help() { '").append(SSHD4A_CLI_SCRIPT).append("' help \"$@\"; }\n");
+        script.append("ver() { /system/bin/sh '").append(SSHD4A_CLI_SCRIPT)
+              .append("' --version \"$@\"; }\n");
+        script.append("help() { /system/bin/sh '").append(SSHD4A_CLI_SCRIPT)
+              .append("' help \"$@\"; }\n");
         script.append("SSHD4A_LIB_EOF\n");
         script.append("chmod 644 '").append(RC_LIB).append("'\n");
 
@@ -655,11 +658,11 @@ public final class RootProvisioner {
 
         // ver / help one-shot scripts (work from `ssh host ver` too)
         script.append("cat > '").append(VER_SCRIPT).append("' <<'SSHD4A_CLI_EOF'\n");
-        script.append("#!/system/bin/sh\nexec '").append(SSHD4A_CLI_SCRIPT).append("' --version\n");
+        script.append("#!/system/bin/sh\nexec /system/bin/sh '").append(SSHD4A_CLI_SCRIPT).append("' --version\n");
         script.append("SSHD4A_CLI_EOF\n");
         script.append("chmod 755 '").append(VER_SCRIPT).append("'\n");
         script.append("cat > '").append(HELP_SCRIPT).append("' <<'SSHD4A_CLI_EOF'\n");
-        script.append("#!/system/bin/sh\nexec '").append(SSHD4A_CLI_SCRIPT).append("' help \"$@\"\n");
+        script.append("#!/system/bin/sh\nexec /system/bin/sh '").append(SSHD4A_CLI_SCRIPT).append("' help \"$@\"\n");
         script.append("SSHD4A_CLI_EOF\n");
         script.append("chmod 755 '").append(HELP_SCRIPT).append("'\n");
 

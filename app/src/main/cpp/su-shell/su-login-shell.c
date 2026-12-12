@@ -145,13 +145,20 @@ int main(int argc, char **argv) {
         char full_cmd[4096];
         snprintf(full_cmd, sizeof(full_cmd),
                  "cd '" SSHD4A_HOME_DIR "' 2>/dev/null; %s", cmd);
-        char *su_argv[] = {"su", SSHD4A_TARGET_UID_STR, "sh", "-c", full_cmd, NULL};
-        exec_su(su_argv);
+        char *su_argv_root[] = {"su", "-c", full_cmd, NULL};
+        char *su_argv_shell[] = {"su", "2000", "-c", full_cmd, NULL};
+#if SSHD4A_SU_TARGET_UID == 0
+        exec_su(su_argv_root);
+#else
+        exec_su(su_argv_shell);
+#endif
 
     } else {
-        /* Interactive login: bare "su UID sh" - the ONE form confirmed, by
-         * repeated on-device testing, to have neither tty/session issues
-         * nor silent misbehaviour.
+        /* Interactive login uses the mode confirmed to preserve the tty on
+         * the target device: bare "su" for root and "su 2000" for shell.
+         * Appending "sh" is not portable: Magisk at /product/bin/su treats
+         * it as a shell name in an incompatible way and reports "sh: No such
+         * file or directory".
          *
          * IMPORTANT - HISTORY, so nobody re-tries any of this blindly:
          * - "su UID bash_path [flags...]" (any flags, or none at all) does
@@ -168,8 +175,8 @@ int main(int argc, char **argv) {
          *   appears to do something session-related internally for -c
          *   invocations specifically.
          *
-         * The fix: never ask SU to run bash. Ask plain (bare, tty-safe) sh
-         * to `exec` into bash itself, once it's already running - see the
+         * The fix: let su start its default interactive shell, then let its
+         * rc file `exec` into bash - see the
          * rc file (SSHD4A_RC_FILE, written by RootProvisioner) sourced via
          * $ENV below, which ends with exactly that "exec bash-if-available"
          * step. A plain `exec` from within an already-interactive shell
@@ -185,9 +192,13 @@ int main(int argc, char **argv) {
          * dropbear's own pre-escalation chdir() already succeeds before any
          * of this runs).
          */
-        debug_log("interactive-mode, setenv ENV, about to exec bare su -> sh");
+        debug_log("interactive-mode, setenv ENV, about to exec su with tty-safe default shell");
         setenv("ENV", SSHD4A_RC_FILE, 1);
-        char *su_argv[] = {"su", SSHD4A_TARGET_UID_STR, "sh", NULL};
+#if SSHD4A_SU_TARGET_UID == 0
+        char *su_argv[] = {"su", NULL};
+#else
+        char *su_argv[] = {"su", "2000", NULL};
+#endif
         exec_su(su_argv);
     }
 
