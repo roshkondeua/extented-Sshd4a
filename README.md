@@ -5,6 +5,19 @@ Some documentation can be found on the [wiki](https://github.com/tfonteyn/Sshd4a
 Please do **NOT** request implementing some sort of root access. 
 Such requests **will be closed** immediately.
 
+## TODO: package manager, DNS, and proxies
+
+- Diagnose `pkg` execution and repository updates in the app-user, shell, and root sessions. Check the bundled BusyBox applet dispatch and separate execution, network, and DNS failures.
+- Test DNS resolution and repository access independently in each session type before changing the current behavior.
+- Add an optional, configurable DNS resolver that can be managed from the app and terminal. Keep the existing system-resolver behavior as the default.
+- Add proxy configuration in a later phase, with these modes:
+  1. Connect directly without a proxy (current behavior).
+  2. Use only configured proxies, with support for checking multiple entries.
+  3. Try a direct connection first, then try configured proxies in order.
+- Support HTTP and SOCKS4/SOCKS5 proxies, with optional authentication. Route DNS through the proxy when the selected proxy mode supports remote name resolution.
+- Add a `proxy` terminal command with `list`, `set`, `add`, and `del` subcommands, and keep app and terminal configuration in sync.
+- Preserve the working direct-connection path and test all connection modes before enabling proxy support by default.
+
 ### Download the latest release: 1.13.2
 
 <a href="https://github.com/tfonteyn/Sshd4a/releases">
