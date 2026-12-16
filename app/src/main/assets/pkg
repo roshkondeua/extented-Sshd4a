@@ -360,8 +360,20 @@ cmd_repo() {
             ;;
         remove)
             [ -z "$2" ] && { echo "Usage: pkg repo remove <url>"; return 1; }
-            grep -vxF "$2" "$REPOS_FILE" > "$REPOS_FILE.tmp" 2>/dev/null
-            mv "$REPOS_FILE.tmp" "$REPOS_FILE"
+            repo_tmp="$CACHE_DIR/pkg-repos.$$.tmp"
+            grep -vxF "$2" "$REPOS_FILE" > "$repo_tmp" 2>/dev/null
+            grep_status=$?
+            if [ "$grep_status" -gt 1 ]; then
+                rm -f "$repo_tmp"
+                echo "E: could not read configured repositories"
+                return 1
+            fi
+            if ! cat "$repo_tmp" > "$REPOS_FILE"; then
+                rm -f "$repo_tmp"
+                echo "E: could not update configured repositories"
+                return 1
+            fi
+            rm -f "$repo_tmp"
             echo "Removed: $2"
             ;;
         *)

@@ -554,12 +554,18 @@ public final class RootProvisioner {
         script.append("SSHD4A_PKG_EOF\n");
         script.append("chmod 755 '").append(PKG_SCRIPT).append("'\n");
         script.append("mkdir -p '").append(PKG_CACHE_DIR).append("'\n");
+        // Root and the shell role (uid/gid 2000) both need to refresh the shared index.
+        // Keep the rest of etc/ root-owned and non-writable by shell.
+        script.append("chown 0:2000 '").append(PKG_CACHE_DIR).append("'\n");
+        script.append("chmod 2775 '").append(PKG_CACHE_DIR).append("'\n");
         // seed the default repo once - idempotent, never overwrites repos the user has since
         // added/removed via `pkg repo add/remove`.
         script.append("if [ ! -e '").append(PKG_REPOS_FILE).append("' ]; then\n");
         script.append("  echo '").append(DEFAULT_PKG_REPO).append("' > '")
               .append(PKG_REPOS_FILE).append("'\n");
         script.append("fi\n");
+        script.append("chown 0:2000 '").append(PKG_REPOS_FILE).append("'\n");
+        script.append("chmod 664 '").append(PKG_REPOS_FILE).append("'\n");
 
         // sshd4a CLI + version - always regenerated (infrastructure, not user
         // customization), same reasoning as rc-root/rc-shell.
