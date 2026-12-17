@@ -322,7 +322,7 @@ public final class RootProvisioner {
     static SuResult runAsSuCapture(@NonNull final Context context,
                                    @NonNull final String script) {
         try {
-            final Process process = new ProcessBuilder("su")
+            final Process process = new ProcessBuilder(SuRunner.command())
                     .redirectErrorStream(true)
                     .start();
             try (OutputStream os = process.getOutputStream()) {
@@ -474,7 +474,7 @@ public final class RootProvisioner {
             script.append("export HISTSIZE=1000\n");
             script.append("export HISTFILESIZE=2000\n");
             script.append("case \":$PATH:\" in *':").append(WRAP_DIR).append(":'*) ;; *) export PATH=\"")
-                  .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append("\" ;; esac\n");
+                  .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append(':').append(SuRunner.EXTRA_PATH).append("\" ;; esac\n");
             script.append("export PS1='$PWD # '\n");
             script.append(". '").append(CUSTOM_ROOT).append("' 2>/dev/null\n");
             appendBashHandoff(script, RC_ROOT);
@@ -511,7 +511,7 @@ public final class RootProvisioner {
             script.append("export HISTSIZE=1000\n");
             script.append("export HISTFILESIZE=2000\n");
             script.append("case \":$PATH:\" in *':").append(WRAP_DIR).append(":'*) ;; *) export PATH=\"")
-                  .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append("\" ;; esac\n");
+                  .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append(':').append(SuRunner.EXTRA_PATH).append("\" ;; esac\n");
             script.append("export PS1='$PWD şҥ '\n");
             script.append(". '").append(CUSTOM_SHELL).append("' 2>/dev/null\n");
             appendBashHandoff(script, RC_SHELL);
@@ -565,6 +565,8 @@ public final class RootProvisioner {
 
         // ---- 1.13.2.29 additions ----
         script.append("echo SSHD4A_STEP write_extras\n");
+        // where su lives, for su-login-shell.c and the scripts (they re-check it for their own uid)
+        script.append(SuRunner.publishScript());
         final int appUid = context.getApplicationInfo().uid;
 
         // rc-lib: su-switching function + help - always regenerated, sourced by
@@ -594,7 +596,7 @@ public final class RootProvisioner {
         script.append("cat > '").append(RC_USER).append("' <<'SSHD4A_USERRC_EOF'\n");
         script.append(". '").append(RC_LIB).append("' 2>/dev/null\n");
         script.append("case \":$PATH:\" in *':").append(WRAP_DIR).append(":'*) ;; *) export PATH=\"")
-              .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append("\" ;; esac\n");
+              .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append(':').append(SuRunner.EXTRA_PATH).append("\" ;; esac\n");
         script.append("export TMPDIR='").append(TMP_DIR).append("'\n");
         script.append("export TMUX_TMPDIR='").append(TMP_DIR).append("'\n");
         script.append("export TERMINFO=/system/usr/share/terminfo\n");
@@ -612,7 +614,7 @@ public final class RootProvisioner {
         script.append("# Use:  . ").append(ENV_FILE).append("\n");
         script.append("SSHD4A_BASE='").append(BASE_DIR).append("'; export SSHD4A_BASE\n");
         script.append("case \":$PATH:\" in *':").append(WRAP_DIR).append(":'*) ;; *) PATH=\"")
-              .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append("\"; export PATH ;; esac\n");
+              .append(WRAP_DIR).append(":$PATH:").append(BIN_DIR).append(':').append(SuRunner.EXTRA_PATH).append("\"; export PATH ;; esac\n");
         script.append("SSHD4A_ENV_EOF\n");
         script.append("chmod 644 '").append(ENV_FILE).append("'\n");
 
@@ -766,7 +768,7 @@ public final class RootProvisioner {
     private static boolean runAsSu(@NonNull final Context context,
                                    @NonNull final String script) {
         try {
-            final Process process = new ProcessBuilder("su")
+            final Process process = new ProcessBuilder(SuRunner.command())
                     .redirectErrorStream(true)
                     .start();
 

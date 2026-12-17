@@ -61,6 +61,24 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/* ---------------------------------------------------------------------------------------------
+ * FINDING su (1.13.2.45):
+ * The PATH of a dropbear child is short (no /product/bin, /system_ext/bin, /debug_ramdisk ...), and on
+ * several builds (crDroid/LineageOS with Magisk, KernelSU, APatch) that is exactly where su lives, so a
+ * bare execlp("su") found nothing and the root/shell login failed. We now try, in this order:
+ *   1. the path published by provisioning in etc/su-path (first line, must be absolute + executable
+ *      for THIS uid - the app's own - which is checked with access());
+ *   2. a fixed list of well-known absolute locations;
+ *   3. the old way, execlp("su") through $PATH.
+ * Deliberately NOT done: scanning directories or mount points, and treating "magisk" as su - guessing
+ * which file to hand a root login to is not something to automate.
+ * The calling form stays "su UID sh [-c cmd]" (see above for why).
+ * ------------------------------------------------------------------------------------------- */
+
+#ifndef SSHD4A_SU_PATH_FILE
+#define SSHD4A_SU_PATH_FILE "/data/local/tmp/Sshd4a/etc/su-path"
+#endif
+
 #ifndef SSHD4A_SU_TARGET_UID
 #error "SSHD4A_SU_TARGET_UID must be defined at compile time (see app/CMakeLists.txt)"
 #endif
@@ -83,6 +101,44 @@
 /* SSHD4A_HOME_DIR / SSHD4A_RC_FILE are passed in already-quoted from CMake
  * (SSHD4A_HOME_DIR="/some/path"), used directly as string literals below -
  * NOT run through SSHD4A_TOSTRING (that's only for the numeric UID). */
+
+/* Well-known su locations, most common first. All absolute; checked with access(X_OK). */
+static const char *const su_candidates[] = {
+    "/system/bin/su",
+    "/system/xbin/su",
+    "/product/bin/su",
+    "/system_ext/bin/su",
+    "/debug_ramdisk/su",
+    "/apex/com.android.runtime/bin/su",
+    "/sbin/su",
+    "/su/bin/su",
+    "/vendor/bin/su",
+    "/vendor/xbin/su",
+    "/odm/bin/su",
+};
+
+static char su_from_file[512];
+
+/* Returns an absolute path of an executable su, or NULL (then the caller falls back to $PATH). */
+static const char *find_su(void) {
+    FILE *f = fopen(SSHD4A_SU_PATH_FILE, "r");
+    if (f != NULL) {
+        char *got = fgets(su_from_file, sizeof(su_from_file), f);
+        fclose(f);
+        if (got != NULL) {
+            su_from_file[strcspn(su_from_file, "\r\n")] = '\0';
+            if (su_from_file[0] == '/' && access(su_from_file, X_OK) == 0) {
+                return su_from_file;
+            }
+        }
+    }
+    for (size_t i = 0; i < sizeof(su_candidates) / sizeof(su_candidates[0]); i++) {
+        if (access(su_candidates[i], X_OK) == 0) {
+            return su_candidates[i];
+        }
+    }
+    return NULL;
+}
 
 static void debug_log(const char *msg) {
     /* Written to the app's own private files dir - fine here, this is only
@@ -107,6 +163,12 @@ int main(int argc, char **argv) {
         char full_cmd[4096];
         snprintf(full_cmd, sizeof(full_cmd),
                  "cd '" SSHD4A_HOME_DIR "' 2>/dev/null; %s", cmd);
+        const char *su = find_su();
+        if (su != NULL) {
+            debug_log(su);
+            execl(su, "su", SSHD4A_TARGET_UID_STR, "sh", "-c", full_cmd, (char *) NULL);
+            debug_log("exec of the located su FAILED, trying $PATH");
+        }
         execlp("su", "su", SSHD4A_TARGET_UID_STR, "sh", "-c", full_cmd, (char *) NULL);
 
     } else {
@@ -148,6 +210,12 @@ int main(int argc, char **argv) {
          */
         debug_log("interactive-mode, setenv ENV, about to exec bare su -> sh");
         setenv("ENV", SSHD4A_RC_FILE, 1);
+        const char *su = find_su();
+        if (su != NULL) {
+            debug_log(su);
+            execl(su, "su", SSHD4A_TARGET_UID_STR, "sh", (char *) NULL);
+            debug_log("exec of the located su FAILED, trying $PATH");
+        }
         execlp("su", "su", SSHD4A_TARGET_UID_STR, "sh", (char *) NULL);
     }
 
@@ -155,5 +223,8 @@ int main(int argc, char **argv) {
     debug_log("exec of su FAILED");
     fprintf(stderr, "su-login-shell(uid=" SSHD4A_TARGET_UID_STR "): exec of 'su' failed: %s\n",
             strerror(errno));
+    fprintf(stderr, "  tried: " SSHD4A_SU_PATH_FILE ", the usual absolute locations, then $PATH (%s)\n",
+            getenv("PATH") != NULL ? getenv("PATH") : "unset");
+    fprintf(stderr, "  fix: put the absolute path of your su into " SSHD4A_SU_PATH_FILE " (first line)\n");
     return 127;
 }

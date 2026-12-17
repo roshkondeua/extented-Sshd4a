@@ -10,6 +10,20 @@ VERSION_FILE=$BASE/etc/app-version
 PKG=com.roshkond.sshd4a.extended
 ACTIVITY=$PKG/com.hardbacknutter.sshd.QuickStartActivity
 
+find_su() {
+    # 1. an explicit override, 2. PATH, 3. the path published by Sshd4a, 4. the usual absolute locations
+    if [ -n "${SSHD4A_SU:-}" ] && [ -x "$SSHD4A_SU" ]; then echo "$SSHD4A_SU"; return 0; fi
+    _p=$(command -v su 2>/dev/null)
+    if [ -n "$_p" ]; then echo "$_p"; return 0; fi
+    _p=$(head -n1 /data/local/tmp/Sshd4a/etc/su-path 2>/dev/null)
+    if [ -n "$_p" ] && [ -x "$_p" ]; then echo "$_p"; return 0; fi
+    for _c in /system/bin/su /system/xbin/su /product/bin/su /system_ext/bin/su /debug_ramdisk/su \
+              /apex/com.android.runtime/bin/su /sbin/su /su/bin/su /vendor/bin/su /vendor/xbin/su /odm/bin/su; do
+        if [ -x "$_c" ]; then echo "$_c"; return 0; fi
+    done
+    return 1
+}
+
 cmd_version() {
     if [ -e "$VERSION_FILE" ]; then
         cat "$VERSION_FILE"
@@ -25,9 +39,10 @@ cmd_control() {
     act="com.hardbacknutter.sshd.fg.$1"
     out=$(am start -n "$ACTIVITY" -a "$act" 2>&1); rc=$?
     case "$out" in *Exception*|*Error*|*Denial*) rc=1 ;; esac
-    if [ "$rc" -ne 0 ] && command -v su >/dev/null 2>&1; then
+    SU=$(find_su)
+    if [ "$rc" -ne 0 ] && [ -n "$SU" ]; then
         echo "'am' is not usable as uid $(id -u); retrying through su (a root prompt may appear)..."
-        out=$(su -c "am start -n '$ACTIVITY' -a '$act'" 2>&1); rc=$?
+        out=$("$SU" -c "am start -n '$ACTIVITY' -a '$act'" 2>&1); rc=$?
         case "$out" in *Exception*|*Error*|*Denial*) rc=1 ;; esac
     fi
     if [ "$rc" -ne 0 ]; then

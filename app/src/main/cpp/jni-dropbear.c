@@ -81,12 +81,15 @@ void sshd4a_append_lib_to_path() {
     if (!old_path) {
         old_path = "";
     }
-    size_t len = strlen(old_path) + 1 + strlen(lib_path) + 1;
+    /* dropbear's PATH lacks /product/bin and /system_ext/bin, which is where su lives on several
+     * builds (see su-login-shell.c): add them after everything else. */
+    static const char extra[] = "/product/bin:/system_ext/bin";
+    size_t len = strlen(old_path) + 1 + strlen(lib_path) + 1 + sizeof(extra) + 1;
     char *new_path = malloc(len);
     if (old_path[0]) {
-        snprintf(new_path, len, "%s:%s", old_path, lib_path);
+        snprintf(new_path, len, "%s:%s:%s", old_path, lib_path, extra);
     } else {
-        snprintf(new_path, len, "%s", lib_path);
+        snprintf(new_path, len, "%s:%s", lib_path, extra);
     }
     setenv("PATH", new_path, 1);
     free(new_path);

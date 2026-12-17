@@ -29,7 +29,21 @@ if [ "$TERMUX_SOURCE" = "com.android.vending" ]; then
     echo "back up its data, since the signatures differ)."
 fi
 
-if ! command -v su >/dev/null 2>&1; then
+find_su() {
+    # 1. an explicit override, 2. PATH, 3. the path published by Sshd4a, 4. the usual absolute locations
+    if [ -n "${SSHD4A_SU:-}" ] && [ -x "$SSHD4A_SU" ]; then echo "$SSHD4A_SU"; return 0; fi
+    _p=$(command -v su 2>/dev/null)
+    if [ -n "$_p" ]; then echo "$_p"; return 0; fi
+    _p=$(head -n1 /data/local/tmp/Sshd4a/etc/su-path 2>/dev/null)
+    if [ -n "$_p" ] && [ -x "$_p" ]; then echo "$_p"; return 0; fi
+    for _c in /system/bin/su /system/xbin/su /product/bin/su /system_ext/bin/su /debug_ramdisk/su \
+              /apex/com.android.runtime/bin/su /sbin/su /su/bin/su /vendor/bin/su /vendor/xbin/su /odm/bin/su; do
+        if [ -x "$_c" ]; then echo "$_c"; return 0; fi
+    done
+    return 1
+}
+SU=$(find_su)
+if [ -z "$SU" ]; then
     echo "No usable 'su' found: entering Termux needs root for now."
     echo "Non-root access (Termux RUN_COMMAND; needs allow-external-apps=true in Termux and"
     echo "the com.termux.permission.RUN_COMMAND permission) is planned but not implemented yet."
@@ -53,10 +67,10 @@ case "$1" in
         setup="export HOME=$T/home PREFIX=$T/usr PATH=$T/usr/bin TMPDIR=$T/usr/tmp LANG=en_US.UTF-8"
         setup="$setup; [ -f $T/usr/lib/libtermux-exec.so ] && export LD_PRELOAD=$T/usr/lib/libtermux-exec.so"
         setup="$setup; cd $T/home 2>/dev/null"
-        printf '%s\n%s\n' "$setup" "$*" | su "$TERMUX_UID" sh
+        printf '%s\n%s\n' "$setup" "$*" | "$SU" "$TERMUX_UID" sh
         exit $?
         ;;
 esac
 
 echo "Entering Termux ($TERMUX_VERSION, uid $TERMUX_UID, source: $TERMUX_SOURCE) ..."
-SSHD4A_SHELL_UPGRADED=1 ENV="$BASE/etc/rc-termux" exec su "$TERMUX_UID" sh
+SSHD4A_SHELL_UPGRADED=1 ENV="$BASE/etc/rc-termux" exec "$SU" "$TERMUX_UID" sh

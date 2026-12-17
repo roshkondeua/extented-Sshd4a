@@ -38,19 +38,32 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if ! command -v su >/dev/null 2>&1; then
-    echo "sudo: no su binary found" >&2
+find_su() {
+    # 1. an explicit override, 2. PATH, 3. the path published by Sshd4a, 4. the usual absolute locations
+    if [ -n "${SSHD4A_SU:-}" ] && [ -x "$SSHD4A_SU" ]; then echo "$SSHD4A_SU"; return 0; fi
+    _p=$(command -v su 2>/dev/null)
+    if [ -n "$_p" ]; then echo "$_p"; return 0; fi
+    _p=$(head -n1 /data/local/tmp/Sshd4a/etc/su-path 2>/dev/null)
+    if [ -n "$_p" ] && [ -x "$_p" ]; then echo "$_p"; return 0; fi
+    for _c in /system/bin/su /system/xbin/su /product/bin/su /system_ext/bin/su /debug_ramdisk/su \
+              /apex/com.android.runtime/bin/su /sbin/su /su/bin/su /vendor/bin/su /vendor/xbin/su /odm/bin/su; do
+        if [ -x "$_c" ]; then echo "$_c"; return 0; fi
+    done
+    return 1
+}
+SU=$(find_su) || {
+    echo "sudo: no su binary found (tried PATH and the usual places; set SSHD4A_SU=/abs/path/to/su)" >&2
     exit 127
-fi
+}
 
 [ $# -eq 0 ] && interactive=1
 
 if [ -n "$interactive" ]; then
     # keep the Sshd4a profile for root when it exists
     if [ "$user" = 0 ] && [ -r /data/local/tmp/Sshd4a/etc/rc-root ]; then
-        ENV=/data/local/tmp/Sshd4a/etc/rc-root exec su "$user" sh
+        ENV=/data/local/tmp/Sshd4a/etc/rc-root exec "$SU" "$user" sh
     fi
-    exec su "$user" sh
+    exec "$SU" "$user" sh
 fi
 
 # already that user: just run it
@@ -74,6 +87,6 @@ for a in "$@"; do
 done
 
 if [ "${SUDO_SU_STYLE:-uid}" = c ]; then
-    exec su "$user" -c "$cmd"
+    exec "$SU" "$user" -c "$cmd"
 fi
-exec su "$user" sh -c "$cmd"
+exec "$SU" "$user" sh -c "$cmd"

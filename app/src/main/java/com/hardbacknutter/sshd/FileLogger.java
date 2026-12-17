@@ -85,7 +85,7 @@ public final class FileLogger {
                                    @NonNull final String path,
                                    @NonNull final String line) {
         try {
-            final Process process = new ProcessBuilder("su")
+            final Process process = new ProcessBuilder(SuRunner.command())
                     .redirectErrorStream(true)
                     .start();
 
